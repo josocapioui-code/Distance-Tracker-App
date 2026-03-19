@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="theme-color" content="#3498db">
+    <title>Distance Sensor Simulator</title>
+    <style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    background: #f0f0f0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+}
+
+.container {
+    background: white;
+    padding: 2rem;
+    border-radius: 10px;
+    box-shadow: 0 0 15px rgba(0,0,0,0.1);
+    text-align: center;
+}
+
+h1 {
+    color: #333;
+    margin-bottom: 1.5rem;
+}
+
+.sensor-display {
+    margin: 1.5rem 0;
+    font-size: 1.2rem;
+    color: #444;
+}
+
+#distance-value, #status-value {
+    font-weight: bold;
+    color: #2c3e50;
+}
+
+.indicators {
+    display: flex;
+    gap: 2rem;
+    justify-content: center;
+    margin: 2rem 0;
+}
+
+.led {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    border: 2px solid #333;
+    background: #555;
+}
+
+.green.active { background: #2ecc71; box-shadow: 0 0 10px #2ecc71; }
+.yellow.active { background: #f1c40f; box-shadow: 0 0 10px #f1c40f; }
+.red.active { background: #e74c3c; box-shadow: 0 0 10px #e74c3c; }
+
+.buzzer {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background: #555;
+}
+
+.buzzer.active {
+    background: #3498db;
+    animation: buzz 0.2s infinite alternate;
+}
+
+@keyframes buzz {
+    from { transform: scale(1); }
+    to { transform: scale(1.1); }
+}
+
+.controls {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-width: 300px;
+    margin: 0 auto;
+}
+
+input, button {
+    padding: 0.5rem;
+    font-size: 1rem;
+    border-radius: 5px;
+    border: 1px solid #ddd;
+}
+
+button {
+    background: #3498db;
+    color: white;
+    cursor: pointer;
+}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Distance Monitor</h1>
+        
+        <div class="sensor-display">
+            <p>Distance: <span id="distance-value">--</span> cm</p>
+            <p>Status: <span id="status-value">SAFE</span></p>
+        </div>
+
+        <div class="indicators">
+            <div class="led green" id="green-led"></div>
+            <div class="led yellow" id="yellow-led"></div>
+            <div class="led red" id="red-led"></div>
+            <div class="buzzer" id="buzzer"></div>
+        </div>
+
+        <div class="controls">
+            <label for="distance-input">Set Distance (cm):</label>
+            <input type="number" id="distance-input" min="0" max="100" value="25">
+            <button id="update-btn">Update</button>
+            <button id="simulate-btn">Auto-Simulate</button>
+        </div>
+    </div>
+
+    <script>
+const SAFE = 30;
+const DANGER = 15;
+
+const distVal = document.getElementById('distance-value');
+const statusVal = document.getElementById('status-value');
+const green = document.getElementById('green-led');
+const yellow = document.getElementById('yellow-led');
+const red = document.getElementById('red-led');
+const buzzer = document.getElementById('buzzer');
+const input = document.getElementById('distance-input');
+const updateBtn = document.getElementById('update-btn');
+const simBtn = document.getElementById('simulate-btn');
+
+let audioCtx = new AudioContext();
+let osc = null;
+
+function update(distance) {
+    distance = parseInt(distance) || 0;
+    if (distance < 0) distance = 0;
+
+    distVal.textContent = distance;
+    green.classList.remove('active');
+    yellow.classList.remove('active');
+    red.classList.remove('active');
+    buzzer.classList.remove('active');
+    if (osc) osc.stop();
+
+    if (distance > SAFE || distance === 0) {
+        statusVal.textContent = 'SAFE';
+        statusVal.style.color = '#2ecc71';
+        green.classList.add('active');
+    } else if (distance > DANGER) {
+        statusVal.textContent = 'WARNING';
+        statusVal.style.color = '#f1c40f';
+        yellow.classList.add('active');
+    } else {
+        statusVal.textContent = 'DANGER';
+        statusVal.style.color = '#e74c3c';
+        red.classList.add('active');
+        buzzer.classList.add('active');
+        osc = audioCtx.createOscillator();
+        osc.frequency.value = 1000;
+        osc.connect(audioCtx.destination);
+        osc.start();
+    }
+}
+
+updateBtn.onclick = () => update(input.value);
+
+let simInterval = null;
+simBtn.onclick = () => {
+    if (simInterval) {
+        clearInterval(simInterval);
+        simInterval = null;
+        simBtn.textContent = 'Auto-Simulate';
+        update(input.value);
+    } else {
+        simBtn.textContent = 'Stop';
+        simInterval = setInterval(() => {
+            let rand = Math.floor(Math.random() * 51);
+            input.value = rand;
+            update(rand);
+        }, 1000);
+    }
+};
+
+update(25);
+    </script>
+    <script>
+        if('serviceworker' in navigator){
+            navigator.serviceWorker.register(
+        '/service-worker.json');
+        }
+    </script>
+</body>
+</html>
